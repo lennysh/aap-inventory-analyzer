@@ -1,5 +1,13 @@
 # AAP inventory analyzer
 
+[![ci](https://github.com/lennysh/aap-inventory-analyzer/actions/workflows/ci.yml/badge.svg)](https://github.com/lennysh/aap-inventory-analyzer/actions/workflows/ci.yml)
+[![Live demo](https://img.shields.io/badge/live%20demo-GitHub%20Pages-blue)](https://lennysh.github.io/aap-inventory-analyzer/)
+![AAP 2.7 containerized](https://img.shields.io/badge/AAP-2.7%20containerized-ee0000)
+![Runs in your browser](https://img.shields.io/badge/privacy-runs%20in%20browser-brightgreen)
+![Node >= 20](https://img.shields.io/badge/node-%3E%3D20-339933)
+
+**Try it: <https://lennysh.github.io/aap-inventory-analyzer/>** (nothing is uploaded; see [Privacy](#privacy-everything-runs-in-your-browser)).
+
 A static web page that checks an **Ansible Automation Platform containerized installer inventory** (complete or partial) for mistakes and draws the **Receptor mesh**, before you run `install.yml`. Currently supports **AAP 2.7 containerized**; the design makes adding other versions a matter of adding a folder (see below).
 
 ## Privacy: everything runs in your browser
@@ -75,7 +83,7 @@ Rule semantics were cross-checked against the installer's own tasks: the peer co
 
 ## Publishing (GitHub Pages)
 
-`.github/workflows/ci.yml` runs the tests and then deploys `docs/` only if they pass (`deploy` needs `test`, main branch only). One-time setup: Settings -> Pages -> Source: *GitHub Actions*. No build step.
+`.github/workflows/ci.yml` runs the tests and then deploys `docs/` only if they pass (`deploy` needs `test`, main branch only). Live site: <https://lennysh.github.io/aap-inventory-analyzer/>. One-time setup: Settings -> Pages -> Source: *GitHub Actions*. No build step.
 
 ## Status / license
 
