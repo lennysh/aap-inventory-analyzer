@@ -71,7 +71,7 @@ Rule semantics were cross-checked against the installer's own tasks: the peer co
 
 ## Publishing (GitHub Pages)
 
-Settings -> Pages -> *Deploy from a branch* -> `main` / `/docs`. No build step.
+`.github/workflows/ci.yml` runs the tests and then deploys `docs/` only if they pass (`deploy` needs `test`, main branch only). One-time setup: Settings -> Pages -> Source: *GitHub Actions*. No build step.
 
 ## Status / license
 
