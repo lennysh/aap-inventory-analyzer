@@ -1,0 +1,4 @@
+# Variables the 2.7 installer reads (or the starter inventory lists) that are missing from its README tables.
+# One name per line; '#' starts a comment. Merged into the catalog by gen-varcatalog.js.
+hub_main_url          # checked in preflight/automationhub.yml
+hub_seed_collections  # listed in the starter inventory

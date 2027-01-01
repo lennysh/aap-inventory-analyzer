@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'none'; font-src 'none'; media-src 'none'; object-src 'none'; frame-src 'none'; worker-src 'none'; form-action 'none'; base-uri 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AAP Containerized Inventory Analyzer</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<header>
+  <h1>AAP containerized inventory analyzer</h1>
+  <p class="sub">Paste or drop an installer inventory (complete or partial). It is checked against the selected version's containerized installer rules and the Receptor mesh is drawn, before you run <code>install.yml</code>.</p>
+  <div class="privacy" role="note">
+    <strong>100% local.</strong> Your inventory never leaves this browser tab: nothing is uploaded, stored or logged, and this page makes no network requests
+    (a Content-Security-Policy blocks them, and there are no analytics, fonts or CDN scripts). Check it yourself in DevTools &rarr; Network,
+    or save this page and open it offline. Secret-looking variable values are never displayed by the analyzer.
+  </div>
+</header>
+
+<main>
+  <section class="panel" id="input-panel">
+    <div class="toolbar">
+      <label class="btn">Open file&hellip;<input type="file" id="file" hidden></label>
+      <label>Examples
+        <select id="example">
+          <option value="">&mdash; load an example &mdash;</option>
+          </select>
+      </label>
+      <label>Version <select id="version"></select></label>
+      <label class="chk"><input type="checkbox" id="partial"> Partial inventory (report missing groups/variables as info, not errors)</label>
+      <button id="clear" class="btn secondary" type="button">Clear</button>
+    </div>
+    <div id="hint" class="hint" hidden></div>
+    <textarea id="inv" spellcheck="false" autocomplete="off" autocapitalize="off" placeholder="Paste your inventory here (INI or YAML), or drop a file onto this box.&#10;&#10;[automationgateway]&#10;gateway1.example.org&#10;&#10;[automationcontroller]&#10;controller1.example.org&#10;..."></textarea>
+  </section>
+
+  <section class="panel" id="result-panel" hidden>
+    <div id="counts"></div>
+    <div class="tabs" role="tablist">
+      <button role="tab" id="tab-findings" aria-selected="true" data-tab="findings">Findings</button>
+      <button role="tab" id="tab-mesh" aria-selected="false" data-tab="mesh">Receptor mesh</button>
+      <button role="tab" id="tab-summary" aria-selected="false" data-tab="summary">Inventory summary</button>
+    </div>
+    <div id="pane-findings" class="pane"></div>
+    <div id="pane-mesh" class="pane" hidden>
+      <div class="toolbar">
+        <button class="btn secondary" id="dl-svg" type="button">Download SVG</button>
+        <button class="btn secondary" id="cp-mermaid" type="button">Copy Mermaid</button>
+        <button class="btn secondary" id="cp-dot" type="button">Copy Graphviz DOT</button>
+        <span id="copied" class="muted" aria-live="polite"></span>
+      </div>
+      <p class="muted">Arrow = who <em>dials</em> whom (the link is two-way once up); labels are the target's protocol:port, which must be reachable inbound. Thick = controller full mesh. Box = controller, rounded = execution, hexagon = hop, dashed grey = not connected.</p>
+      <div id="mesh-svg" class="svgwrap"></div>
+      <div id="mesh-table"></div>
+    </div>
+    <div id="pane-summary" class="pane" hidden></div>
+  </section>
+</main>
+
+<footer>
+  <p>Scope: the AAP versions listed in the Version menu (<strong>containerized</strong> installer). Each version has its own rules, variable catalog and mesh logic. Rules are derived from the installer's preflight checks and documented variables; live-host checks (RAM, OS, podman, ports, files on disk) cannot be evaluated from an inventory. Not an official Red Hat tool. Source: this repository.</p>
+</footer>
+
+<script src="vendor/js-yaml.min.js"></script>
+<script src="js/parser.js"></script>
+<script src="js/inventory.js"></script>
+<script src="js/analyzer.js"></script>
+<script src="js/rule-util.js"></script>
+<script src="js/render.js"></script>
+<script src="versions/manifest.js"></script>
+<script src="js/loader.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>

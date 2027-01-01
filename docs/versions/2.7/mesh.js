@@ -1,0 +1,82 @@
+/* Receptor mesh model for AAP 2.7 containerized.
+ * Port of installer roles/receptor/tasks/facts.yml (peer computation) and
+ * preflight/tasks/receptor.yml (validation). Pure functions; no DOM, no network. */
+(function (root) {
+  'use strict';
+  var CONTROLLER_TYPES = ['control', 'hybrid'], EXEC_TYPES = ['execution', 'hop'], PROTOCOLS = ['tcp', 'udp'];
+
+  function build(ctx) {
+    var controllers = ctx.groupHosts('automationcontroller'), execs = ctx.groupHosts('execution_nodes');
+    var errors = [], warnings = [], nodes = {}, edges = [];
+
+    controllers.filter(function (h) { return execs.indexOf(h) >= 0; }).forEach(function (h) {
+      errors.push({ hosts: [h], vars: [], message: 'Host is in both [automationcontroller] and [execution_nodes]; execution nodes cannot be on a controller node.' });
+    });
+
+    [['controller', controllers, CONTROLLER_TYPES, 'hybrid'], ['execution', execs, EXEC_TYPES, 'execution']].forEach(function (spec) {
+      spec[1].forEach(function (h) {
+        if (nodes[h]) return;
+        var type = ctx.get(h, 'receptor_type', spec[3]), proto = ctx.get(h, 'receptor_protocol', 'tcp');
+        if (spec[2].indexOf(type) < 0 && !ctx.isTemplated(type)) {
+          errors.push({ hosts: [h], vars: ['receptor_type'], message: 'Invalid receptor_type "' + type + '" for a ' + spec[0] + ' node; allowed: ' + spec[2].join(', ') + '.' });
+        }
+        if (PROTOCOLS.indexOf(proto) < 0 && !ctx.isTemplated(proto)) {
+          errors.push({ hosts: [h], vars: ['receptor_protocol'], message: 'Invalid receptor_protocol "' + proto + '"; allowed: tcp, udp.' });
+        }
+        var peers = ctx.get(h, 'receptor_peers'), plist = null;
+        if (typeof peers === 'string' && !ctx.isTemplated(peers)) {
+          errors.push({ hosts: [h], vars: ['receptor_peers'], message: 'receptor_peers was read as the text "' + peers + '", not a list. In an INI host line the inner quotes are stripped; write receptor_peers=\'["a","b"]\' (single quotes outside) or put the list in [group:vars], host_vars or a YAML inventory. The graph shows the list you probably intended.' });
+          plist = peers.replace(/^\[|\]$/g, '').split(/[\s,'"]+/).filter(Boolean);
+        } else if (Array.isArray(peers)) plist = peers.slice();
+        else if (peers !== undefined && !ctx.isTemplated(peers)) {
+          errors.push({ hosts: [h], vars: ['receptor_peers'], message: 'receptor_peers must be a list of inventory hostnames.' });
+        }
+        nodes[h] = { name: h, group: spec[0], type: type, protocol: proto, port: parseInt(ctx.get(h, 'receptor_port', 27199), 10) || 27199,
+                     address: ctx.get(h, 'routable_hostname') || ctx.get(h, 'ansible_host') || h, peersVar: plist, dials: [], dialedBy: [] };
+      });
+    });
+
+    if (!controllers.length) return { nodes: nodes, edges: edges, errors: errors, warnings: warnings, single: false, controllers: controllers, execs: execs };
+    var single = controllers.length === 1 && execs.length === 0;
+
+    function add(src, dst, kind) {
+      if (!nodes[dst]) { errors.push({ hosts: [src], vars: ['receptor_peers'], message: 'receptor_peers entry "' + dst + '" is not a host in [automationcontroller] or [execution_nodes]; the installer would fail looking it up.' }); return; }
+      if (dst === src) { warnings.push({ hosts: [src], vars: ['receptor_peers'], message: 'Host lists itself as a receptor peer.' }); return; }
+      if (!edges.some(function (e) { return e.src === src && e.dst === dst; })) edges.push({ src: src, dst: dst, kind: kind });
+    }
+    var targeted = [];
+    execs.forEach(function (h) { targeted = targeted.concat(nodes[h].peersVar || []); });
+    controllers.forEach(function (c, i) {
+      var explicit = nodes[c].peersVar;
+      (explicit !== null ? explicit : execs.filter(function (e) { return targeted.indexOf(e) < 0; })).forEach(function (p) {
+        add(c, p, explicit !== null ? 'controller to node (explicit)' : 'controller to node');
+      });
+      controllers.slice(i + 1).forEach(function (o) { add(c, o, 'controller mesh'); });
+    });
+    execs.forEach(function (h) { (nodes[h].peersVar || []).forEach(function (p) { add(h, p, 'node to peer'); }); });
+
+    var adj = {};
+    Object.keys(nodes).forEach(function (h) { adj[h] = {}; });
+    edges.forEach(function (e) {
+      nodes[e.src].dials.push(e.dst); nodes[e.dst].dialedBy.push(e.src);
+      adj[e.src][e.dst] = adj[e.dst][e.src] = true;
+    });
+    var seen = {}, stack = [controllers[0]];
+    while (stack.length) { var x = stack.pop(); if (seen[x]) continue; seen[x] = true; Object.keys(adj[x]).forEach(function (y) { stack.push(y); }); }
+    Object.keys(nodes).forEach(function (h) {
+      if (seen[h]) return;
+      (nodes[h].group === 'execution' || h !== controllers[0] ? errors : warnings).push({ hosts: [h], vars: ['receptor_peers'],
+        message: (nodes[h].group === 'controller' ? 'Controller is partitioned from ' : 'Not connected to the mesh: no peering path to ') + controllers[0] + '; jobs can never reach this node.' });
+    });
+    Object.keys(nodes).forEach(function (h) {
+      var deg = Object.keys(adj[h]).length;
+      if (nodes[h].type === 'hop' && deg < 2) warnings.push({ hosts: [h], vars: ['receptor_type', 'receptor_peers'],
+        message: 'Hop node has ' + deg + ' connection(s); a hop should relay between at least two nodes. To put a node behind a hop, set receptor_peers on the HOP (hop dials the node), not on the node.' });
+    });
+    return { nodes: nodes, edges: edges, errors: errors, warnings: warnings, single: single, controllers: controllers, execs: execs };
+  }
+
+  var api = { build: build };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+  else { root.AIA = root.AIA || {}; root.AIA._last = api; }
+})(typeof self !== 'undefined' ? self : this);
