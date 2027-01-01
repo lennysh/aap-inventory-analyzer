@@ -25,8 +25,18 @@
         }
         var peers = ctx.get(h, 'receptor_peers'), plist = null;
         if (typeof peers === 'string' && !ctx.isTemplated(peers)) {
-          errors.push({ hosts: [h], vars: ['receptor_peers'], message: 'receptor_peers was read as the text "' + peers + '", not a list. In an INI host line the inner quotes are stripped; write receptor_peers=\'["a","b"]\' (single quotes outside) or put the list in [group:vars], host_vars or a YAML inventory. The graph shows the list you probably intended.' });
-          plist = peers.replace(/^\[|\]$/g, '').split(/[\s,'"]+/).filter(Boolean);
+          var parsed = null;
+          try { parsed = JSON.parse(peers); } catch (e) { parsed = null; }
+          if (Array.isArray(parsed) && parsed.every(function (x) { return typeof x === 'string'; })) {
+            // e.g. [group:vars] receptor_peers='["a","b"]': Ansible keeps a JSON-looking STRING. The installer's
+            // templating turns it back into a list on ansible-core 2.14-2.18 (verified 2.16 and 2.18), but
+            // ansible-core 2.20 leaves it a string and the receptor config template then iterates characters.
+            warnings.push({ hosts: [h], vars: ['receptor_peers'], message: 'receptor_peers is stored as the text ' + peers + ' rather than a list (normal for [group:vars] in INI). It works with the supported ansible-core 2.14/2.16 (and 2.18) because Ansible converts list-looking strings when templating, but ansible-core 2.19+ may keep it as a string and break the install. For a version-proof inventory use a YAML inventory, host_vars, or a host line such as: host receptor_peers=\'["a","b"]\'.' });
+            plist = parsed;
+          } else {
+            errors.push({ hosts: [h], vars: ['receptor_peers'], message: 'receptor_peers was read as the text "' + peers + '", not a list, and it is not valid JSON. In an INI host line the inner quotes are stripped (receptor_peers=[\'a\'] becomes the text [a]); write receptor_peers=\'["a","b"]\' (single quotes outside, double inside), or use YAML/host_vars. The graph shows the list you probably intended.' });
+            plist = peers.replace(/^\[|\]$/g, '').split(/[\s,'"]+/).filter(Boolean);
+          }
         } else if (Array.isArray(peers)) plist = peers.slice();
         else if (peers !== undefined && !ctx.isTemplated(peers)) {
           errors.push({ hosts: [h], vars: ['receptor_peers'], message: 'receptor_peers must be a list of inventory hostnames.' });
