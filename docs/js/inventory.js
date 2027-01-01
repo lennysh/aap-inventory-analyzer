@@ -6,7 +6,8 @@
   var SECRET_RE = /(pass(word|phrase)?|secret|token|_key$|^key$|private|credential|vault)/i;
   function isSecretName(n) { return SECRET_RE.test(n) && !/(_key_file|_keyfile|_key_path|_cert|_ca_|_tls_key$)/i.test(n) ? true : /(password|passphrase|secret|token)/i.test(n); }
 
-  function create(model, version) {
+  function create(model, version, opts) {
+    var core = (opts && opts.ansibleCore) || (version && version.ansibleCore && version.ansibleCore.default) || null;
     var groups = model.groups, hostCache = {}, flatCache = {};
 
     // depth = longest path from 'all' (top-level groups are children of all)
@@ -68,7 +69,7 @@
     function isVault(v) { return typeof v === 'string' && /^\$ANSIBLE_VAULT;/.test(v); }
 
     return {
-      model: model, version: version, groups: groups, groupHosts: groupHosts, groupsOf: groupsOf, vars: vars, varsDetailed: varsDetailed,
+      model: model, version: version, ansibleCore: core, ansibleMinor: core ? parseInt(String(core).split('.')[1], 10) : null, groups: groups, groupHosts: groupHosts, groupsOf: groupsOf, vars: vars, varsDetailed: varsDetailed,
       get: get, isDefined: isDefined, isTemplated: isTemplated, truthy: truthy, allHosts: allHosts,
       definedAnywhere: definedAnywhere, hasGroup: hasGroup, isSecretName: isSecretName, isVault: isVault
     };

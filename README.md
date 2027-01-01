@@ -22,6 +22,10 @@ Paste or drop an inventory (INI or YAML). Findings update as you type.
 - **Receptor mesh** tab: arrows show who *dials* whom (a link is two-way once up; the label is the target's protocol:port, which must be reachable inbound). Export SVG, Mermaid or Graphviz DOT.
 - **Inventory summary** tab: groups and hosts, co-located components, count of secrets set in plain text.
 
+## ansible-core selector
+
+The **ansible-core** menu is the release on the machine that runs the installer (it is not in the inventory). It defaults to what the selected AAP version supports (2.7: 2.14 on RHEL 9, 2.16 on RHEL 10; default 2.16). It changes results where behaviour differs: e.g. an INI `[group:vars] receptor_peers='[...]'` is a plain info note on 2.14/2.16/2.18 but an error on 2.19/2.20, and picking a release the installer does not support raises CORE-000. The 2.14 behaviour is inferred (not runnable when tested); 2.16, 2.18, 2.19 and 2.20 were verified by running the installer's tasks.
+
 ## What is checked (2.7 containerized)
 
 About 120 rules derived from the installer's preflight tasks: required variables per component, enums/formats, database and certificate-auth combinations, TLS cert/key pairs, hub storage, EDA node types, Lightspeed/MCP/metrics requirements, feature flags, Receptor peering (types, unknown/unreachable peers, hop nodes, INI list-quoting trap), plus misspelled variables/groups with "did you mean" suggestions.
@@ -39,7 +43,7 @@ docs/
   versions/
     manifest.js          # list of version ids offered (newest first)
     2.7/                 # EVERYTHING that differs between AAP versions
-      version.js         # id, label, installer, coreGroups, and the list of files below
+      version.js         # id, label, installer, coreGroups, ansibleCore (supported/default/options), and the list of files below
       varcatalog.js      # documented installer variables (generated)
       mesh.js            # Receptor peering model for this version
       examples.js        # example inventories (good / bad / partial)
@@ -56,7 +60,7 @@ Shared code never mentions a version. Rules receive `ctx` (`ctx.version` is the 
 2. `node tools/gen-varcatalog.js <2.8 installer>/README.md docs/versions/2.8/varcatalog.js "2.8 containerized" [tools/extras/2.8.txt]`.
 3. Diff the installer's `roles/preflight/tasks/` against the previous version and edit `docs/versions/2.8/rules/*.js`: add, remove or change rules; keep ids stable for unchanged rules. Rule shape: `{ id, component, severity, kind, title, source, requires:[groups], check(ctx) -> [{message, hosts, vars}] }`. `kind:'missing'` is the only kind downgraded in partial mode. Helpers are in `docs/js/rule-util.js`; the inventory API (`groupHosts`, `get`, `truthy`, ...) is in `docs/js/inventory.js`.
 4. Diff `roles/receptor/` and `preflight/receptor.yml`; edit `mesh.js` if peering changed. Contract used by the renderer: `build(ctx)` returns `{nodes:{name:{name,group,type,protocol,port,address,dials[],dialedBy[]}}, edges:[{src,dst,kind}], errors[], warnings[], single, controllers[], execs[]}`.
-5. Update `examples.js` and `coreGroups`, run `npm test`. `test/versions.test.js` enforces the pack contract on every listed version automatically (required parts, unique rule ids, mesh contract, the "good" example has no errors, the "bad" one has some).
+5. Update `examples.js`, `coreGroups` and `ansibleCore` (the installer's supported ansible-core releases, from its `preflight/core.yml`), run `npm test`. `test/versions.test.js` enforces the pack contract on every listed version automatically (required parts, unique rule ids, mesh contract, the "good" example has no errors, the "bad" one has some).
 
 A different installer type (e.g. RPM) would be another pack with its own `installer` field; the menu shows each pack's `label`.
 

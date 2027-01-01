@@ -15,6 +15,7 @@ ids().forEach(id => {
     assert.equal(typeof v.mesh.build, 'function');
     assert.ok(v.examples.good && v.examples.bad, 'examples good + bad');
     assert.ok(v.rules.length > 5);
+    assert.ok(v.ansibleCore.supported.length && v.ansibleCore.options.includes(v.ansibleCore.default) && v.ansibleCore.supported.includes(v.ansibleCore.default), 'ansibleCore default must be a supported option');
   });
   test(`[${id}] rule ids are unique and well-formed`, () => {
     const seen = new Set();

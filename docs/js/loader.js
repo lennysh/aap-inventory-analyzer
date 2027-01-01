@@ -26,7 +26,7 @@
     load(base + 'version.js', function (err) {
       var def = A.versionDefs[0];
       if (err || !def) { errors.push('version ' + id + ' failed to load'); return cb(); }
-      var v = { id: def.id, installer: def.installer, label: def.label, coreGroups: def.coreGroups, rules: [] };
+      var v = { id: def.id, installer: def.installer, label: def.label, coreGroups: def.coreGroups, ansibleCore: def.ansibleCore, rules: [] };
       var jobs = [];
       Object.keys(def.files).forEach(function (k) { [].concat(def.files[k]).forEach(function (f) { jobs.push([k, f]); }); });
       seq(jobs, function (job, next) {

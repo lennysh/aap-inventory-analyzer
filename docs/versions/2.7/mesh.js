@@ -7,7 +7,10 @@
 
   function build(ctx) {
     var controllers = ctx.groupHosts('automationcontroller'), execs = ctx.groupHosts('execution_nodes');
-    var errors = [], warnings = [], nodes = {}, edges = [];
+    var errors = [], warnings = [], notes = [], nodes = {}, edges = [];
+    // Verified by running the installer's peer tasks: ansible-core 2.16 and 2.18 turn a list-looking string back
+    // into a list when templating; 2.19 and 2.20 keep it a string (2.14 not runnable here; assumed like 2.16).
+    var convertsStrings = ctx.ansibleMinor === null || ctx.ansibleMinor === undefined || ctx.ansibleMinor <= 18;
 
     controllers.filter(function (h) { return execs.indexOf(h) >= 0; }).forEach(function (h) {
       errors.push({ hosts: [h], vars: [], message: 'Host is in both [automationcontroller] and [execution_nodes]; execution nodes cannot be on a controller node.' });
@@ -31,7 +34,9 @@
             // e.g. [group:vars] receptor_peers='["a","b"]': Ansible keeps a JSON-looking STRING. The installer's
             // templating turns it back into a list on ansible-core 2.14-2.18 (verified 2.16 and 2.18), but
             // ansible-core 2.20 leaves it a string and the receptor config template then iterates characters.
-            warnings.push({ hosts: [h], vars: ['receptor_peers'], message: 'receptor_peers is stored as the text ' + peers + ' rather than a list (normal for [group:vars] in INI). It works with the supported ansible-core 2.14/2.16 (and 2.18) because Ansible converts list-looking strings when templating, but ansible-core 2.19+ may keep it as a string and break the install. For a version-proof inventory use a YAML inventory, host_vars, or a host line such as: host receptor_peers=\'["a","b"]\'.' });
+            var how = 'receptor_peers is stored as the text ' + peers + ' rather than a list (normal for [group:vars] in INI). ';
+            if (convertsStrings) notes.push({ hosts: [h], vars: ['receptor_peers'], message: how + 'This works with ansible-core ' + ctx.ansibleCore + ', which converts list-looking strings when templating. It would break on ansible-core 2.19 or newer; a YAML inventory, host_vars, or a host line (host receptor_peers=\'["a","b"]\') works everywhere.' });
+            else errors.push({ hosts: [h], vars: ['receptor_peers'], message: how + 'ansible-core ' + ctx.ansibleCore + ' keeps it a string, so the receptor config template would iterate its characters and the install fails. Use a YAML inventory, host_vars, or a host line such as: host receptor_peers=\'["a","b"]\'.' });
             plist = parsed;
           } else {
             errors.push({ hosts: [h], vars: ['receptor_peers'], message: 'receptor_peers was read as the text "' + peers + '", not a list, and it is not valid JSON. In an INI host line the inner quotes are stripped (receptor_peers=[\'a\'] becomes the text [a]); write receptor_peers=\'["a","b"]\' (single quotes outside, double inside), or use YAML/host_vars. The graph shows the list you probably intended.' });
@@ -46,7 +51,7 @@
       });
     });
 
-    if (!controllers.length) return { nodes: nodes, edges: edges, errors: errors, warnings: warnings, single: false, controllers: controllers, execs: execs };
+    if (!controllers.length) return { nodes: nodes, edges: edges, errors: errors, warnings: warnings, notes: notes, single: false, controllers: controllers, execs: execs };
     var single = controllers.length === 1 && execs.length === 0;
 
     function add(src, dst, kind) {
@@ -83,7 +88,7 @@
       if (nodes[h].type === 'hop' && deg < 2) warnings.push({ hosts: [h], vars: ['receptor_type', 'receptor_peers'],
         message: 'Hop node has ' + deg + ' connection(s); a hop should relay between at least two nodes. To put a node behind a hop, set receptor_peers on the HOP (hop dials the node), not on the node.' });
     });
-    return { nodes: nodes, edges: edges, errors: errors, warnings: warnings, single: single, controllers: controllers, execs: execs };
+    return { nodes: nodes, edges: edges, errors: errors, warnings: warnings, notes: notes, single: single, controllers: controllers, execs: execs };
   }
 
   var api = { build: build };

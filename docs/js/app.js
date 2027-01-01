@@ -14,7 +14,7 @@
     if (!text.trim()) { $('result-panel').hidden = true; $('hint').hidden = true; state.result = null; return; }
     var model = A.parser.parse(text, { yaml: window.jsyaml });
     var ver = state.version;
-    var ctx = A.inventory.create(model, ver), partial = $('partial').checked;
+    var ctx = A.inventory.create(model, ver, { ansibleCore: $('acore').value || undefined }), partial = $('partial').checked;
     var res = A.analyzer.run(ctx, ver.rules, { partial: partial });
     model.errors.forEach(function (e) {
       res.findings.unshift({ id: 'PARSE-001', component: 'inventory', severity: 'error', kind: 'invalid', title: 'Inventory syntax', message: e.message, hosts: [], vars: [], line: e.line || undefined, source: 'Ansible inventory parser' });
@@ -120,6 +120,10 @@
 
   function setVersion(id) {
     state.version = A.versions[id];
+    var ac = state.version.ansibleCore, cs = $('acore'); cs.textContent = '';
+    if (ac) ac.options.forEach(function (o) { var op = el('option', null, o + (ac.supported.indexOf(o) < 0 ? ' (not supported)' : '')); op.value = o; cs.appendChild(op); });
+    if (ac) cs.value = ac.default;
+    cs.disabled = !ac;
     var ex = $('example'), keep = ex.options[0]; ex.textContent = ''; ex.appendChild(keep);
     var labels = { good: 'Enterprise with a hop node (clean)', bad: 'Common mistakes', partial: 'Partial: controllers + execution nodes only' };
     Object.keys(state.version.examples || {}).forEach(function (k) { var o = el('option', null, labels[k] || k); o.value = k; ex.appendChild(o); });
@@ -138,6 +142,7 @@
 
   $('inv').addEventListener('input', function () { clearTimeout(timer); timer = setTimeout(analyze, 300); });
   $('partial').addEventListener('change', analyze);
+  $('acore').addEventListener('change', analyze);
   $('clear').addEventListener('click', function () { $('inv').value = ''; $('example').value = ''; analyze(); });
   $('example').addEventListener('change', function (e) { if (e.target.value) { loadText(state.version.examples[e.target.value]); $('partial').checked = e.target.value === 'partial'; analyze(); } });
   document.querySelectorAll('.tabs button').forEach(function (b) { b.addEventListener('click', function () { selectTab(b.dataset.tab); }); });

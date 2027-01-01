@@ -13,12 +13,17 @@
     label: 'AAP 2.7 - containerized',
     // groups whose absence suggests the user pasted only part of an inventory (drives the "partial" hint)
     coreGroups: ['automationgateway', 'automationcontroller'],
+    // ansible-core on the machine that runs the installer. `supported` comes from the installer's
+    // preflight/core.yml ("RHEL 9 with Ansible 2.14 or RHEL 10 with Ansible 2.16"); `options` also lists
+    // newer releases so users can see what would break. Rules read ctx.ansibleCore.
+    ansibleCore: { supported: ['2.14', '2.16'], default: '2.16', options: ['2.14', '2.16', '2.18', '2.19', '2.20'] },
     files: {
       varCatalog: 'varcatalog.js',
       mesh: 'mesh.js',
       examples: 'examples.js',
       rules: [
         
+        'rules/ansible-core.js',
         'rules/inventory.js',
         'rules/receptor.js',
         'rules/core.js',

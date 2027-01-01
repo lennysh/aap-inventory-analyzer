@@ -2,7 +2,7 @@ const test = require('node:test'), assert = require('node:assert');
 const P = require('../../docs/js/parser.js'), I = require('../../docs/js/inventory.js'), M = require('../helpers/version')('2.7').mesh;
 const V = require('../helpers/version')('2.7'), create = m => I.create(m, V);
 const fs = require('fs'), path = require('path');
-const build = t => M.build(create(P.parseIni(t)));
+const build = (t, core) => M.build(I.create(P.parseIni(t), V, core ? { ansibleCore: core } : undefined));
 const pairs = m => m.edges.map(e => e.src + '>' + e.dst).sort();
 
 test('default mesh: lower controller dials higher; targeted nodes not dialed by controllers', () => {
@@ -64,11 +64,17 @@ receptor_peers='["controller.lab.example.com","controller2.lab.example.com"]'
 test('group-vars JSON string peers: warning not error, edges match real installer on ansible-core 2.16/2.18', () => {
   const m = build(USER_INV);
   assert.deepEqual(m.errors, []);
-  assert.equal(m.warnings.filter(w => /stored as the text/.test(w.message)).length, 4);
+  assert.deepEqual(m.warnings, []);   // supported default (2.16): no warning, just an info note
+  assert.equal(m.notes.filter(w => /stored as the text/.test(w.message)).length, 4);
   assert.deepEqual(pairs(m), ['controller.lab.example.com>controller2.lab.example.com', 'exec1.lab.example.com>controller.lab.example.com',
     'exec1.lab.example.com>controller2.lab.example.com', 'exec2.lab.example.com>hop1.lab.example.com', 'exec3.lab.example.com>hop1.lab.example.com',
     'hop1.lab.example.com>controller.lab.example.com', 'hop1.lab.example.com>controller2.lab.example.com']);
 });
 test('non-JSON string (inner quotes stripped) stays an error', () => {
   assert.ok(build("[automationcontroller]\nc1\n[execution_nodes]\ne1 receptor_peers=['c1']\n").errors.some(e => /not valid JSON/.test(e.message)));
+});
+
+test('same inventory: fine on 2.14/2.16/2.18, an error on ansible-core 2.19/2.20 (verified with the real installer tasks)', () => {
+  ['2.14', '2.16', '2.18'].forEach(c => assert.deepEqual(build(USER_INV, c).errors, [], c));
+  ['2.19', '2.20'].forEach(c => { const m = build(USER_INV, c); assert.equal(m.errors.length, 4, c); assert.match(m.errors[0].message, /keeps it a string/); });
 });
